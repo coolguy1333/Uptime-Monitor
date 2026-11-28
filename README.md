@@ -125,4 +125,4 @@ Dockerfile, docker-compose.yml
 
 ## License
 
-MIT
+PolyForm Noncommercial 1.0.0, see [LICENSE](LICENSE). Free for personal, educational and other noncommercial use. Selling it or using it for profit requires written permission from Lawson Fingland (lawsonfingland@gmail.com).
