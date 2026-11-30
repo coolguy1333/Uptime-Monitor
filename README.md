@@ -123,6 +123,12 @@ deploy/              systemd unit, installer, Caddy and nginx examples
 Dockerfile, docker-compose.yml
 ```
 
+## Releases
+Versions (`vMAJOR.MINOR.PATCH`) and `CHANGELOG.md` are made automatically by [release-please](https://github.com/googleapis/release-please):
+- Start every commit message and PR title with `fix:` (patch) or `feat:` (minor); use `feat!:` for a breaking change. Other types (`docs:`, `chore:`, `ci:`, `test:`, `refactor:`…) don't make a release.
+- Merge PRs with a **merge commit** (not squash), so every commit is counted.
+- release-please keeps one open release PR with the next version and changelog. Merge it to ship: that updates `package.json`, tags `vX.Y.Z` and publishes the GitHub release.
+
 ## License
 
 PolyForm Noncommercial 1.0.0, see [LICENSE](LICENSE). Free for personal, educational and other noncommercial use. Selling it or using it for profit requires written permission from Lawson Fingland (lawsonfingland@gmail.com).
