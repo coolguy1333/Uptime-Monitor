@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "df442c0dfb8cca3f0adf4f52dc0988f0dfcc7c75",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "uptime-monitor",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}
