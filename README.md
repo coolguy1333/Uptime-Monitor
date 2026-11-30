@@ -6,6 +6,8 @@ A small, self-hosted uptime monitor and status page. It watches **websites**, **
 - **Runs anywhere** — Docker, a Proxmox LXC / any Linux box (systemd), Windows, or macOS.
 - **All data in one folder** — plain JSON files that are easy to back up.
 
+> **Need more?** [homelab-status](https://github.com/coolguy1333/homelab-status) is the bigger replacement for this project (Proxmox hosts and containers, updates, backups, HA, an MCP connector). Uptime Monitor stays the small, zero-dependency option: one process, one folder, nothing else to run.
+
 ## Features
 
 | | |
@@ -23,24 +25,41 @@ A small, self-hosted uptime monitor and status page. It watches **websites**, **
 
 ## Quick start
 
-Pick one.
+Pick one. Each needs only the repo (`git clone https://github.com/coolguy1333/Uptime-Monitor.git && cd Uptime-Monitor`).
 
 ### Docker Compose (recommended)
 
 ```bash
+cp .env.example .env                 # optional: set ADMIN_PASSWORD, PUBLIC_URL, ...
 docker compose up -d
 docker compose logs uptime-monitor   # shows the generated admin password
 ```
 
-Open **http://your-server:3000**.
+Open **http://your-server:3000**. Data lives in the `uptime-data` volume. Update with `git pull && docker compose up -d --build`.
+
+### Plain Docker
+
+```bash
+docker build -t uptime-monitor .
+docker run -d --name uptime-monitor --restart unless-stopped \
+  -p 3000:3000 -v uptime-data:/data \
+  -e ADMIN_PASSWORD="$(openssl rand -base64 24)" \
+  uptime-monitor
+docker logs uptime-monitor           # address, and the admin password if you didn't set one
+```
+
+Behind a reverse proxy add `-e TRUST_PROXY=true -e PUBLIC_URL=https://status.example.com`.
 
 ### Plain Node.js (any OS)
 
+Needs Node.js 18 or newer; there is nothing to install.
+
 ```bash
-node server.js
+cp .env.example .env    # optional
+node server.js          # or: npm start
 ```
 
-On Windows you can also double-click **`start.bat`**; on Linux/macOS run **`./start.sh`**.
+Open **http://localhost:3000**; the admin password is printed on first start and saved in `data/admin-password.txt`. On Windows you can also double-click **`start.bat`**; on Linux/macOS run **`./start.sh`**.
 
 ### Proxmox LXC / Debian / Ubuntu (systemd service)
 
@@ -67,7 +86,9 @@ PUBLIC_URL=https://status.example.com
 
 Step-by-step: **[docs/GOOGLE_SIGNIN.md](docs/GOOGLE_SIGNIN.md)**. Google needs HTTPS on a real domain, or `http://localhost`. It doesn't accept a bare LAN IP.
 
-**With a password.** Without Google configured, sign in with the admin password. It is generated on first start, printed in the log and saved to `data/admin-password.txt`, or you can set your own with `ADMIN_PASSWORD`. When Google is configured, password login is off unless `PASSWORD_LOGIN=true`; the password still works as an API token.
+**With a password.** Without Google configured, sign in with the admin password. It is generated on first start, printed in the log and saved to `data/admin-password.txt`, or you can set your own with `ADMIN_PASSWORD` (use a long random one: it is also the API token; a startup warning flags anything under 12 characters). When Google is configured, password login is off unless `PASSWORD_LOGIN=true`; the password still works as an API token.
+
+Changing the admin password and restarting signs out every password session (Google sessions stay). Wrong passwords and tokens are limited to 10 per minute per address, but the right one is always accepted, so a guesser can't lock you out.
 
 Three example monitors are created on first run so you can see how it works — edit or delete them.
 
@@ -90,12 +111,18 @@ All settings are optional environment variables. You can also put them in a `.en
 | `SERVER_NAME` | site title | Name other servers show for this one when you run several. Change it later in Settings. |
 | `PUBLIC_DASHBOARD` | `true` | First-start default; `false` = login required to view anything (change later in Settings). |
 | `NOTIFY_WEBHOOK_URL` | | Comma-separated webhook URLs, used in addition to those set in the UI. |
-| `TRUST_PROXY` | `false` | Set `true` behind Caddy/nginx/Traefik/Cloudflare Tunnel so client IPs and HTTPS are detected correctly. |
+| `TRUST_PROXY` | `false` | Set `true` behind Caddy/nginx/Traefik/Cloudflare Tunnel so client IPs and HTTPS are detected correctly. Left off behind a proxy, every visitor shares the proxy's address for rate limits; the server logs a warning when it sees that (or when `PUBLIC_URL` is https and this is off). |
 | `ALLOW_EMBED` | `false` | Allow the dashboard to be shown in an iframe (Homepage, Heimdall, Home Assistant…). |
 | `PEERS` | | Comma-separated URLs of other Uptime Monitor servers to federate with (multi-server dashboard). |
-| `PEER_TOKEN` | | Shared secret between federated servers. Recommended whenever `PEERS` is set. |
+| `PEER_TOKEN` | | Shared secret between federated servers. Recommended whenever `PEERS` is set. **Treat it like the admin password**: it reveals every monitor and target, and the servers holding it can add, change and delete monitors on each other. |
 
 More detail — monitor options, notifications, data files — is in **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.
+
+## Tests
+
+```bash
+npm test     # node --test: auth unit tests plus end-to-end tests against a real server process
+```
 
 ## Documentation
 
@@ -118,6 +145,7 @@ lib/auth.js          Google sign-in, admin password, sessions
 lib/peers.js         multi-server federation (polls/serves /api/peer-status)
 lib/sync.js          two-way monitor sync between federated servers
 lib/ratelimit.js     per-address rate limiter for logins and tokens
+test/                node --test suite
 public/              dashboard (plain HTML/CSS/JS)
 deploy/              systemd unit, installer, Caddy and nginx examples
 Dockerfile, docker-compose.yml

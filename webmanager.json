@@ -5,7 +5,7 @@
   "env": [
     {
       "name": "ADMIN_PASSWORD",
-      "description": "Password for the admin account. Also works as an API bearer token.",
+      "description": "Password for the admin account. Also works as an API bearer token, so use a long random value. Changing it signs out password sessions.",
       "secret": true,
       "required": true
     },
@@ -22,12 +22,18 @@
       "name": "PUBLIC_DASHBOARD",
       "description": "Show the dashboard without signing in.",
       "default": "true",
-      "choices": ["true", "false"]
+      "choices": [
+        "true",
+        "false"
+      ]
     },
     {
       "name": "PASSWORD_LOGIN",
       "description": "Allow signing in with the admin password. Defaults to on, or off if Google sign-in is configured.",
-      "choices": ["true", "false"]
+      "choices": [
+        "true",
+        "false"
+      ]
     },
     {
       "name": "GOOGLE_CLIENT_ID",
@@ -51,7 +57,10 @@
       "name": "ALLOW_EMBED",
       "description": "Allow the dashboard to be shown in an iframe (Homepage, Heimdall, Home Assistant, ...).",
       "default": "false",
-      "choices": ["true", "false"]
+      "choices": [
+        "true",
+        "false"
+      ]
     },
     {
       "name": "PEERS",
@@ -59,7 +68,7 @@
     },
     {
       "name": "PEER_TOKEN",
-      "description": "Shared secret used between federated servers (same value on every server in the group). Required for monitor sync: with it, monitors added, edited or deleted on any server are synced to the others.",
+      "description": "Shared secret used between federated servers (same value on every server in the group). Admin-level: it reveals every monitor and target and lets the servers holding it change each other's monitors. Required for monitor sync.",
       "secret": true
     }
   ]
