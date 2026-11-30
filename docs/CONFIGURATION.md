@@ -144,6 +144,7 @@ PEER_TOKEN=some-long-shared-secret                                   # same valu
 ```
 
 - `PEERS` is the list of the *other* servers in the group (each one lists everyone else). Don't include a server's own address.
+- `PEER_TOKEN` is admin-level: whoever holds it can read every monitor and target from `/api/peer-status`, and any server in a `PEERS` list that holds it can add, change and delete monitors through sync. Keep it as secret as the admin password and use a long random value.
 - `PEER_TOKEN` is a shared secret, the same on every server, sent as `Authorization: Bearer <PEER_TOKEN>`. Without it, `/api/peer-status` (what peers poll) is public and unauthenticated — it never exposes monitors or targets, only this server's own uptime numbers, but setting a token is still recommended.
 
 Each instance polls every URL in `PEERS` every 20 seconds and shows the result in an **Other servers** panel: online/unreachable, uptime % (24h/7d/30d/90d) and 90-day bars, using the peer's own self-reported uptime record when it's reachable, and the last one it reported plus "last seen" when it isn't.
