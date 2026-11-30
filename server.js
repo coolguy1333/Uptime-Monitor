@@ -390,6 +390,23 @@ function clientIp(req) {
   return req.socket.remoteAddress;
 }
 
+// Behind a reverse proxy on a private address with TRUST_PROXY off, every visitor appears to come from the
+// proxy, so one person's wrong guesses rate-limit everyone. Warn once when that looks like the setup.
+function isPrivateAddr(ip) {
+  const a = String(ip || '').replace(/^::ffff:/i, '').toLowerCase();
+  if (/^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a)) return true;   // CGNAT / Tailscale
+  return a === '::1' || /^(fc|fd|fe[89ab])/.test(a);
+}
+let proxyWarned = false;
+function noteProxyHeaders(req) {
+  if (TRUST_PROXY || proxyWarned) return;
+  const h = req.headers;
+  if (!(h['x-forwarded-for'] || h['x-real-ip'] || h['x-forwarded-proto']) || !isPrivateAddr(req.socket.remoteAddress)) return;
+  proxyWarned = true;
+  console.warn(`[config] Requests arrive through a proxy at ${req.socket.remoteAddress} but TRUST_PROXY is off, so every visitor shares that address for rate limits (one person's wrong passwords can slow down everyone) and https is not detected. Set TRUST_PROXY=true if that proxy is yours.`);
+}
+
 function isSecure(req) {
   if (req.socket.encrypted) return true;
   if (PUBLIC_URL.startsWith('https://')) return true;
@@ -441,9 +458,18 @@ async function handleApi(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   // /api/peer-status has its own token. Its Authorization header is not an admin credential, so it
   // must not be tried as one (that would count every peer poll as a failed admin-password guess).
-  const user = p === '/api/peer-status' ? null : auth.user(req, clientIp(req));
+  const ip = clientIp(req);
+  noteProxyHeaders(req);
+  const user = p === '/api/peer-status' ? null : auth.user(req, ip);
   const authed = Boolean(user);
-  const needAuth = () => { if (!authed) { send(res, 401, { error: 'Login required' }); return true; } return false; };
+  // A wrong API token from an address over its guess limit gets 429 (the right token is never refused).
+  const badTokenBlocked = !authed && /^Bearer /.test(req.headers.authorization || '') && p !== '/api/peer-status' && auth.loginBlocked(ip);
+  const needAuth = () => {
+    if (authed) return false;
+    if (badTokenBlocked) send(res, 429, { error: 'Too many wrong tokens - wait a minute and try again' });
+    else send(res, 401, { error: 'Login required' });
+    return true;
+  };
   const needJson = () => {
     // Cheap CSRF protection: browsers cannot send application/json cross-site without a CORS preflight.
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) { send(res, 415, { error: 'Content-Type must be application/json' }); return true; }
@@ -487,10 +513,13 @@ async function handleApi(req, res, url) {
   if (p === '/api/login' && method === 'POST') {
     if (needJson()) return;
     if (!auth.passwordLogin) return send(res, 403, { error: 'Password login is disabled. Sign in with Google.' });
-    const ip = clientIp(req);
-    if (auth.loginBlocked(ip)) return send(res, 429, { error: 'Too many wrong passwords - wait a minute and try again' });
     const body = await readBody(req);
-    if (!auth.check(body.password)) { auth.loginFailed(ip); return send(res, 401, { error: 'Wrong password' }); }
+    // The right password always signs in; wrong guesses count, and over the limit they get 429.
+    if (!auth.check(body.password)) {
+      const blocked = auth.loginBlocked(ip);
+      auth.loginFailed(ip);
+      return blocked ? send(res, 429, { error: 'Too many wrong passwords - wait a minute and try again' }) : send(res, 401, { error: 'Wrong password' });
+    }
     auth.loginSucceeded(ip);
     const token = auth.createSession({ method: 'password', name: 'Admin' });
     return send(res, 200, { ok: true }, { 'Set-Cookie': auth.cookie(token, isSecure(req)) });
@@ -500,7 +529,6 @@ async function handleApi(req, res, url) {
   if (p === '/api/auth/google' && method === 'GET') {
     const home = PUBLIC_URL ? `${PUBLIC_URL}/` : '../../';
     if (!auth.google) return redirect(res, `${home}?login_error=google_disabled`);
-    const ip = clientIp(req);
     if (auth.starts.blocked(ip)) return redirect(res, `${home}?login_error=rate_limited`);
     auth.starts.hit(ip);
     const { url: googleUrl, cookie } = auth.googleStart(`${baseUrl(req)}/api/auth/google/callback`, isSecure(req));
@@ -717,6 +745,11 @@ server.listen(PORT, HOST, () => {
     console.log(`  Authorized redirect URI to register in Google Cloud: ${PUBLIC_URL || `http://localhost:${PORT}`}/api/auth/google/callback`);
   }
   console.log(`Password login: ${m.password ? 'enabled' : 'disabled'} (API bearer token still works)`);
+  if (auth.revokedOnStart) console.log(`Signed out ${auth.revokedOnStart} password session(s) because the admin password changed.`);
+  if (auth.weakPassword) console.warn('[auth] ADMIN_PASSWORD is shorter than 12 characters. It is also the API token; use a long random value (openssl rand -base64 24).');
+  if (!TRUST_PROXY && PUBLIC_URL.startsWith('https://')) {
+    console.warn('[config] PUBLIC_URL is https:// but TRUST_PROXY is off. If a reverse proxy (Caddy, nginx, Cloudflare Tunnel, WebManager) sits in front of this app on a private address, set TRUST_PROXY=true so rate limits see real visitor addresses.');
+  }
   if (auth.generated) {
     console.log('');
     console.log('  An admin password / API token was generated for you:');
