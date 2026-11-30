@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1](https://github.com/coolguy1333/Uptime-Monitor/compare/v1.2.0...v1.2.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* end password sessions when ADMIN_PASSWORD changes and never refuse the right credential ([953af09](https://github.com/coolguy1333/Uptime-Monitor/commit/953af0949a312b4b1977d8778d8c511cb842804e))
+* safer sessions and credentials, proxy warnings, docs and tests ([37d6633](https://github.com/coolguy1333/Uptime-Monitor/commit/37d6633d9d7615b8606cec70ebc92b1a8f3fb205))
+* warn when a private-address proxy is in front with TRUST_PROXY off ([953af09](https://github.com/coolguy1333/Uptime-Monitor/commit/953af0949a312b4b1977d8778d8c511cb842804e))
+
 ## 1.2.0
 
 ### Added
