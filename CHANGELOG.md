@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.2](https://github.com/coolguy1333/Uptime-Monitor/compare/v1.2.1...v1.2.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* replace personal email with routing address ([80f833d](https://github.com/coolguy1333/Uptime-Monitor/commit/80f833de98fab9c8bb348ddb7c9ad0030e816597))
+* replace personal email with routing address ([d00e4ca](https://github.com/coolguy1333/Uptime-Monitor/commit/d00e4ca93927c72072cc7ff2ffc0500da3012944))
+
 ## [1.2.1](https://github.com/coolguy1333/Uptime-Monitor/compare/v1.2.0...v1.2.1) (2026-11-30)
 
 
